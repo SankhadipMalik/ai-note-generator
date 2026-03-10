@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>AI Study Notes Generator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&display=swap" rel="stylesheet">
+  <style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg-deep:    #04060f;
+      --bg-mid:     #080d1e;
+      --accent-1:   #4f8cff;
+      --accent-2:   #a259ff;
+      --accent-3:   #00e5c3;
+      --glow-blue:  rgba(79,140,255,0.35);
+      --glow-purp:  rgba(162,89,255,0.25);
+      --glass-bg:   rgba(255,255,255,0.04);
+      --glass-border: rgba(255,255,255,0.10);
+      --text-primary: #eef2ff;
+      --text-muted:   rgba(200,210,255,0.55);
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg-deep);
+      color: var(--text-primary);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── Animated background ── */
+    .bg-canvas {
+      position: fixed; inset: 0; z-index: 0;
+      background: radial-gradient(ellipse 80% 60% at 20% 10%, rgba(79,140,255,0.12) 0%, transparent 60%),
+                  radial-gradient(ellipse 60% 50% at 80% 90%, rgba(162,89,255,0.10) 0%, transparent 60%),
+                  radial-gradient(ellipse 50% 40% at 50% 50%, rgba(0,229,195,0.05) 0%, transparent 70%),
+                  var(--bg-deep);
+    }
+    .orb {
+      position: fixed; border-radius: 50%; filter: blur(80px);
+      animation: drift 18s ease-in-out infinite alternate;
+      pointer-events: none; z-index: 0;
+    }
+    .orb-1 { width: 500px; height: 500px; top: -150px; left: -100px; background: rgba(79,140,255,0.10); animation-delay: 0s; }
+    .orb-2 { width: 400px; height: 400px; bottom: -100px; right: -80px; background: rgba(162,89,255,0.10); animation-delay: -6s; }
+    .orb-3 { width: 300px; height: 300px; top: 40%; left: 60%; background: rgba(0,229,195,0.07); animation-delay: -12s; }
+    @keyframes drift {
+      from { transform: translate(0,0) scale(1); }
+      to   { transform: translate(40px,30px) scale(1.1); }
+    }
+
+    /* ── Grid overlay ── */
+    .grid-overlay {
+      position: fixed; inset: 0; z-index: 0; opacity: 0.025;
+      background-image: linear-gradient(rgba(255,255,255,.5) 1px, transparent 1px),
+                        linear-gradient(90deg, rgba(255,255,255,.5) 1px, transparent 1px);
+      background-size: 50px 50px;
+    }
+
+    /* ── Layout ── */
+    .wrapper { position: relative; z-index: 1; max-width: 900px; margin: 0 auto; padding: 0 24px 80px; }
+
+    /* ── Header ── */
+    header {
+      text-align: center;
+      padding: 64px 0 48px;
+      animation: fadeDown .8s cubic-bezier(.16,1,.3,1) both;
+    }
+    .logo-badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 16px; border-radius: 100px;
+      background: rgba(79,140,255,0.10);
+      border: 1px solid rgba(79,140,255,0.3);
+      font-family: 'Syne', sans-serif;
+      font-size: 12px; letter-spacing: .12em; text-transform: uppercase;
+      color: var(--accent-1); margin-bottom: 24px;
+    }
+    .logo-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent-1); box-shadow: 0 0 8px var(--accent-1); animation: pulse 2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:.4;} }
+
+    h1 {
+      font-family: 'Syne', sans-serif; font-size: clamp(2rem, 5vw, 3.2rem);
+      font-weight: 800; line-height: 1.1; letter-spacing: -.02em;
+      background: linear-gradient(135deg, #eef2ff 0%, var(--accent-1) 50%, var(--accent-2) 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .subtitle {
+      margin-top: 14px; font-size: 1rem; color: var(--text-muted);
+      font-weight: 300; letter-spacing: .01em;
+    }
+
+    /* ── Glass card ── */
+    .glass {
+      background: var(--glass-bg);
+      backdrop-filter: blur(24px) saturate(180%);
+      -webkit-backdrop-filter: blur(24px) saturate(180%);
+      border: 1px solid var(--glass-border);
+      border-radius: 20px;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.08);
+      transition: box-shadow .3s, border-color .3s, transform .3s;
+    }
+    .glass:hover { border-color: rgba(255,255,255,0.16); box-shadow: 0 12px 60px rgba(0,0,0,0.5), 0 0 40px var(--glow-blue), inset 0 1px 0 rgba(255,255,255,0.10); }
+
+    /* ── Input card ── */
+    .input-card {
+      padding: 36px;
+      animation: fadeUp .8s .15s cubic-bezier(.16,1,.3,1) both;
+    }
+
+    /* ── Tabs ── */
+    .tab-row {
+      display: flex; gap: 4px;
+      background: rgba(0,0,0,0.3); border-radius: 12px; padding: 4px;
+      margin-bottom: 28px;
+    }
+    .tab-btn {
+      flex: 1; padding: 10px 0; border: none; background: transparent;
+      color: var(--text-muted); font-family: 'Syne', sans-serif;
+      font-size: .85rem; font-weight: 600; letter-spacing: .04em;
+      cursor: pointer; border-radius: 9px; transition: all .25s;
+    }
+    .tab-btn.active {
+      background: linear-gradient(135deg, rgba(79,140,255,0.25), rgba(162,89,255,0.2));
+      color: var(--text-primary);
+      box-shadow: 0 0 20px rgba(79,140,255,0.2);
+      border: 1px solid rgba(79,140,255,0.3);
+    }
+
+    /* ── Drop zone ── */
+    #tab-pdf, #tab-text { display: none; }
+    #tab-pdf.active, #tab-text.active { display: block; }
+
+    .drop-zone {
+      border: 2px dashed rgba(79,140,255,0.3); border-radius: 16px;
+      padding: 48px 24px; text-align: center; cursor: pointer;
+      transition: all .3s; position: relative; overflow: hidden;
+    }
+    .drop-zone::before {
+      content: ''; position: absolute; inset: 0;
+      background: radial-gradient(circle at 50% 50%, rgba(79,140,255,0.04), transparent 70%);
+      transition: opacity .3s;
+    }
+    .drop-zone:hover, .drop-zone.drag-over {
+      border-color: var(--accent-1);
+      background: rgba(79,140,255,0.06);
+    }
+    .drop-zone:hover::before { opacity: 2; }
+    .drop-icon { font-size: 2.8rem; margin-bottom: 12px; display: block; filter: drop-shadow(0 0 12px var(--accent-1)); }
+    .drop-title { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 1rem; color: var(--text-primary); }
+    .drop-sub { font-size: .85rem; color: var(--text-muted); margin-top: 6px; }
+    .drop-file-name { margin-top: 10px; font-size: .85rem; color: var(--accent-3); font-weight: 500; }
+    #pdf-input { display: none; }
+
+    textarea {
+      width: 100%; min-height: 180px; padding: 16px 18px;
+      background: rgba(0,0,0,0.3); border: 1px solid var(--glass-border);
+      border-radius: 14px; color: var(--text-primary);
+      font-family: 'DM Sans', sans-serif; font-size: .9rem; line-height: 1.6;
+      resize: vertical; outline: none; transition: border-color .25s, box-shadow .25s;
+    }
+    textarea::placeholder { color: rgba(200,210,255,0.3); }
+    textarea:focus { border-color: rgba(79,140,255,0.5); box-shadow: 0 0 20px rgba(79,140,255,0.12); }
+
+    /* ── Submit button ── */
+    .submit-btn {
+      width: 100%; margin-top: 22px; padding: 16px;
+      font-family: 'Syne', sans-serif; font-size: 1rem; font-weight: 700; letter-spacing: .04em;
+      color: #fff; cursor: pointer; border: none; border-radius: 14px;
+      background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+      box-shadow: 0 4px 24px rgba(79,140,255,0.35);
+      position: relative; overflow: hidden; transition: all .3s; transform: translateY(0);
+    }
+    .submit-btn::before {
+      content: ''; position: absolute; inset: 0;
+      background: linear-gradient(135deg, rgba(255,255,255,0.15), transparent);
+      opacity: 0; transition: opacity .3s;
+    }
+    .submit-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 36px rgba(79,140,255,0.5); }
+    .submit-btn:hover::before { opacity: 1; }
+    .submit-btn:active { transform: translateY(0); }
+    .submit-btn:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+
+    /* ── Loading ── */
+    #loading {
+      display: none; text-align: center; padding: 48px 24px;
+      animation: fadeUp .5s both;
+    }
+    .spinner-ring {
+      width: 56px; height: 56px; border-radius: 50%; margin: 0 auto 24px;
+      border: 3px solid transparent;
+      border-top-color: var(--accent-1); border-right-color: var(--accent-2);
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading-text { font-family: 'Syne', sans-serif; font-size: 1rem; color: var(--text-muted); }
+    .loading-steps { margin-top: 8px; font-size: .82rem; color: rgba(200,210,255,0.35); }
+
+    /* ── Error ── */
+    .error-card {
+      padding: 20px 24px; border-radius: 14px; margin-top: 20px;
+      background: rgba(255,80,80,0.08); border: 1px solid rgba(255,80,80,0.25);
+      color: #ff8080; font-size: .9rem;
+      display: none; animation: fadeUp .4s both;
+    }
+
+    /* ── Results ── */
+    #results { margin-top: 32px; display: none; animation: fadeUp .7s both; }
+
+    .result-title {
+      font-family: 'Syne', sans-serif; font-size: 1.6rem; font-weight: 800;
+      background: linear-gradient(135deg, var(--text-primary), var(--accent-1));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+      margin-bottom: 8px;
+    }
+    .result-summary { color: var(--text-muted); font-size: .92rem; line-height: 1.65; margin-bottom: 28px; }
+
+    .sections-grid { display: grid; gap: 20px; }
+
+    .section-card { padding: 28px; animation: fadeUp .6s both; }
+    .section-card:nth-child(1) { animation-delay: .05s; }
+    .section-card:nth-child(2) { animation-delay: .1s; }
+    .section-card:nth-child(3) { animation-delay: .15s; }
+
+    .section-label {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-family: 'Syne', sans-serif; font-size: .72rem; font-weight: 700;
+      letter-spacing: .12em; text-transform: uppercase; margin-bottom: 18px;
+      padding: 5px 12px; border-radius: 100px;
+    }
+    .label-notes   { background: rgba(79,140,255,0.12); color: var(--accent-1); border: 1px solid rgba(79,140,255,0.25); }
+    .label-concepts{ background: rgba(162,89,255,0.12); color: var(--accent-2); border: 1px solid rgba(162,89,255,0.25); }
+    .label-exam    { background: rgba(0,229,195,0.10); color: var(--accent-3); border: 1px solid rgba(0,229,195,0.25); }
+
+    /* Notes list */
+    .notes-list { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+    .notes-list li {
+      display: flex; align-items: flex-start; gap: 12px;
+      font-size: .9rem; line-height: 1.6; color: rgba(220,228,255,0.9);
+      padding: 12px 14px; border-radius: 10px;
+      background: rgba(79,140,255,0.05); border: 1px solid rgba(79,140,255,0.10);
+      transition: background .25s, border-color .25s;
+    }
+    .notes-list li:hover { background: rgba(79,140,255,0.10); border-color: rgba(79,140,255,0.22); }
+    .bullet { width: 6px; height: 6px; border-radius: 50%; background: var(--accent-1); flex-shrink: 0; margin-top: 8px; box-shadow: 0 0 8px var(--accent-1); }
+
+    /* Concepts grid */
+    .concepts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 600px) { .concepts-grid { grid-template-columns: 1fr; } }
+    .concept-item {
+      padding: 14px 16px; border-radius: 12px;
+      background: rgba(162,89,255,0.05); border: 1px solid rgba(162,89,255,0.12);
+      transition: all .25s;
+    }
+    .concept-item:hover { background: rgba(162,89,255,0.10); border-color: rgba(162,89,255,0.25); transform: translateY(-1px); }
+    .concept-term { font-family: 'Syne', sans-serif; font-size: .88rem; font-weight: 700; color: var(--accent-2); margin-bottom: 5px; }
+    .concept-def { font-size: .82rem; color: var(--text-muted); line-height: 1.5; }
+
+    /* Exam questions */
+    .exam-list { display: flex; flex-direction: column; gap: 12px; }
+    .exam-item {
+      padding: 16px 18px; border-radius: 12px;
+      background: rgba(0,229,195,0.04); border: 1px solid rgba(0,229,195,0.12);
+      transition: all .25s; cursor: default;
+    }
+    .exam-item:hover { background: rgba(0,229,195,0.08); border-color: rgba(0,229,195,0.25); }
+    .exam-q { font-size: .9rem; color: var(--text-primary); font-weight: 500; line-height: 1.5; }
+    .exam-hint {
+      margin-top: 8px; font-size: .8rem; color: rgba(0,229,195,0.7);
+      display: none; line-height: 1.5;
+      padding-top: 8px; border-top: 1px solid rgba(0,229,195,0.12);
+    }
+    .exam-item:hover .exam-hint { display: block; }
+    .exam-num { font-family: 'Syne', sans-serif; font-size: .7rem; font-weight: 700; color: var(--accent-3); letter-spacing: .08em; margin-bottom: 5px; }
+
+    /* ── Copy button ── */
+    .copy-all-btn {
+      margin-top: 28px; padding: 12px 28px;
+      border: 1px solid var(--glass-border); background: var(--glass-bg);
+      color: var(--text-muted); font-family: 'Syne', sans-serif;
+      font-size: .82rem; font-weight: 600; letter-spacing: .06em;
+      border-radius: 100px; cursor: pointer;
+      backdrop-filter: blur(12px); transition: all .25s;
+    }
+    .copy-all-btn:hover { color: var(--text-primary); border-color: rgba(255,255,255,0.25); background: rgba(255,255,255,0.07); }
+
+    /* ── Animations ── */
+    @keyframes fadeUp  { from { opacity:0; transform:translateY(20px); } to { opacity:1; transform:translateY(0); } }
+    @keyframes fadeDown{ from { opacity:0; transform:translateY(-20px); } to { opacity:1; transform:translateY(0); } }
+
+    /* ── Footer ── */
+    footer {
+      text-align: center; padding: 40px 0 0;
+      font-size: .78rem; color: rgba(200,210,255,0.2);
+      letter-spacing: .04em;
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-canvas"></div>
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+  <div class="orb orb-3"></div>
+  <div class="grid-overlay"></div>
+
+  <div class="wrapper">
+    <header>
+      <div class="logo-badge"><span class="logo-dot"></span> AI-Powered Learning</div>
+      <h1>Study Notes Generator</h1>
+      <p class="subtitle">Upload a PDF or paste text — get structured notes, key concepts &amp; exam questions in seconds.</p>
+    </header>
+
+    <!-- Input card -->
+    <div class="glass input-card">
+      <div class="tab-row">
+        <button class="tab-btn active" onclick="switchTab('pdf')">📄 Upload PDF</button>
+        <button class="tab-btn" onclick="switchTab('text')">✏️ Paste Text</button>
+      </div>
+
+      <!-- PDF tab -->
+      <div id="tab-pdf" class="active">
+        <div class="drop-zone" id="drop-zone" onclick="document.getElementById('pdf-input').click()"
+             ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event)">
+          <span class="drop-icon">📚</span>
+          <div class="drop-title">Drop your PDF here, or click to browse</div>
+          <div class="drop-sub">Supports PDF up to 16 MB</div>
+          <div class="drop-file-name" id="file-name-display"></div>
+        </div>
+        <input type="file" id="pdf-input" accept=".pdf" onchange="handleFileSelect(event)">
+      </div>
+
+      <!-- Text tab -->
+      <div id="tab-text">
+        <textarea id="text-input" placeholder="Paste your study material here… lecture notes, textbook passages, articles — anything you want to learn from."></textarea>
+      </div>
+
+      <button class="submit-btn" id="submit-btn" onclick="generateNotes()">✦ Generate Study Notes</button>
+      <div class="error-card" id="error-card"></div>
+    </div>
+
+    <!-- Loading -->
+    <div id="loading" class="glass" style="margin-top:24px;">
+      <div class="spinner-ring"></div>
+      <div class="loading-text">Analyzing your content…</div>
+      <div class="loading-steps" id="loading-step">Reading material</div>
+    </div>
+
+    <!-- Results -->
+    <div id="results">
+      <div class="result-title" id="res-title"></div>
+      <div class="result-summary" id="res-summary"></div>
+
+      <div class="sections-grid">
+        <!-- Bullet notes -->
+        <div class="glass section-card">
+          <div class="section-label label-notes">📌 Bullet Notes</div>
+          <ul class="notes-list" id="notes-list"></ul>
+        </div>
+
+        <!-- Key concepts -->
+        <div class="glass section-card">
+          <div class="section-label label-concepts">🔑 Key Concepts</div>
+          <div class="concepts-grid" id="concepts-grid"></div>
+        </div>
+
+        <!-- Exam questions -->
+        <div class="glass section-card">
+          <div class="section-label label-exam">🎯 Possible Exam Questions</div>
+          <div class="exam-list" id="exam-list"></div>
+          <div style="margin-top:10px;font-size:.76rem;color:var(--text-muted);opacity:.6;">Hover a question to reveal the hint</div>
+        </div>
+      </div>
+
+      <button class="copy-all-btn" onclick="copyAll()">⎘ Copy All Notes</button>
+    </div>
+
+    <footer>Built with Flask + Gemini AI &nbsp;·&nbsp; AI Study Notes Generator</footer>
+  </div>
+
+  <script>
+let selectedFile = null;
+  let currentTab = 'pdf';
+  const loadingMessages = ['Reading material…','Identifying key concepts…','Crafting bullet notes…','Generating exam questions…','Almost done…'];
+  let loadingInterval;
+
+  function switchTab(tab) {
+    currentTab = tab;
+    document.querySelectorAll('.tab-btn').forEach((b,i) => b.classList.toggle('active', (i===0&&tab==='pdf')||(i===1&&tab==='text')));
+    document.getElementById('tab-pdf').classList.toggle('active', tab==='pdf');
+    document.getElementById('tab-text').classList.toggle('active', tab==='text');
+  }
+
+  function handleFileSelect(e) {
+    const file = e.target.files[0];
+    if (file) { selectedFile = file; document.getElementById('file-name-display').textContent = '✓ ' + file.name; }
+  }
+
+  function handleDragOver(e) { e.preventDefault(); document.getElementById('drop-zone').classList.add('drag-over'); }
+  function handleDragLeave() { document.getElementById('drop-zone').classList.remove('drag-over'); }
+  function handleDrop(e) {
+    e.preventDefault(); document.getElementById('drop-zone').classList.remove('drag-over');
+    const file = e.dataTransfer.files[0];
+    if (file && file.type==='application/pdf') { selectedFile = file; document.getElementById('file-name-display').textContent = '✓ ' + file.name; }
+    else showError('Please drop a valid PDF file.');
+  }
+
+  function showError(msg) {
+    const el = document.getElementById('error-card');
+    el.textContent = '⚠ ' + msg; el.style.display = 'block';
+    setTimeout(() => el.style.display='none', 6000);
+  }
+
+  function startLoadingAnimation() {
+    let i = 0;
+    const el = document.getElementById('loading-step');
+    el.textContent = loadingMessages[0];
+    loadingInterval = setInterval(() => { i=(i+1)%loadingMessages.length; el.textContent=loadingMessages[i]; }, 1800);
+  }
+
+  async function generateNotes() {
+    document.getElementById('error-card').style.display='none';
+    const fd = new FormData();
+
+    if (currentTab==='pdf') {
+      if (!selectedFile) { showError('Please select a PDF file first.'); return; }
+      fd.append('pdf_file', selectedFile);
+    } else {
+      const txt = document.getElementById('text-input').value.trim();
+      if (!txt) { showError('Please paste some text first.'); return; }
+      fd.append('text_content', txt);
+    }
+
+    document.getElementById('submit-btn').disabled = true;
+    document.getElementById('loading').style.display = 'block';
+    document.getElementById('results').style.display = 'none';
+    startLoadingAnimation();
+
+    try {
+      const res = await fetch('/generate', { method:'POST', body: fd });
+      const json = await res.json();
+      clearInterval(loadingInterval);
+      document.getElementById('loading').style.display='none';
+
+      if (!res.ok || !json.success) { showError(json.error || 'Something went wrong.'); }
+      else renderResults(json.data);
+    } catch(err) {
+      clearInterval(loadingInterval);
+      document.getElementById('loading').style.display='none';
+      showError('Network error. Please check your connection.');
+    } finally {
+      document.getElementById('submit-btn').disabled=false;
+    }
+  }
+
+  function renderResults(d) {
+    document.getElementById('res-title').textContent = d.title || 'Study Notes';
+    document.getElementById('res-summary').textContent = d.summary || '';
+
+    // Bullet notes
+    const nl = document.getElementById('notes-list');
+    nl.innerHTML = (d.bullet_notes||[]).map(n=>`<li><span class="bullet"></span><span>${n}</span></li>`).join('');
+
+    // Key concepts
+    const cg = document.getElementById('concepts-grid');
+    cg.innerHTML = (d.key_concepts||[]).map(c=>`<div class="concept-item"><div class="concept-term">${c.term}</div><div class="concept-def">${c.definition}</div></div>`).join('');
+
+    // Exam questions
+    const eq = document.getElementById('exam-list');
+    eq.innerHTML = (d.exam_questions||[]).map((q,i)=>`<div class="exam-item"><div class="exam-num">Q${i+1}</div><div class="exam-q">${q.question}</div><div class="exam-hint">💡 ${q.hint}</div></div>`).join('');
+
+    const el = document.getElementById('results');
+    el.style.display='block';
+    setTimeout(()=>el.scrollIntoView({behavior:'smooth',block:'start'}),100);
+  }
+
+  function copyAll() {
+    const title = document.getElementById('res-title').textContent;
+    const summary = document.getElementById('res-summary').textContent;
+    const notes = [...document.querySelectorAll('.notes-list li span:last-child')].map((el,i)=>`• ${el.textContent}`).join('\n');
+    const concepts = [...document.querySelectorAll('.concept-item')].map(el=>`${el.querySelector('.concept-term').textContent}: ${el.querySelector('.concept-def').textContent}`).join('\n');
+    const exams = [...document.querySelectorAll('.exam-item')].map((el,i)=>`Q${i+1}: ${el.querySelector('.exam-q').textContent}`).join('\n');
+    const text = `${title}\n${'─'.repeat(50)}\n\n${summary}\n\nBULLET NOTES\n${notes}\n\nKEY CONCEPTS\n${concepts}\n\nEXAM QUESTIONS\n${exams}`;
+    navigator.clipboard.writeText(text).then(()=>{
+      const btn = document.querySelector('.copy-all-btn');
+      btn.textContent='✓ Copied!'; setTimeout(()=>btn.textContent='⎘ Copy All Notes',2000);
+    });
+  }
+  </script>
+</body>
+</html>
