@@ -67,7 +67,7 @@ Content:
                     "num_predict": 2048,
                 }
             },
-            timeout=300  # local models can be slow, give 2 min
+            timeout=300  # local models can be slow, 
         )
         response.raise_for_status()
     except requests.exceptions.ConnectionError:
@@ -77,11 +77,11 @@ Content:
 
     raw = response.json().get('response', '').strip()
 
-    # Strip markdown code blocks if model adds them anyway
+    # Striping markdown code blocks if model adds them anyway
     raw = re.sub(r'^```(?:json)?\s*', '', raw)
     raw = re.sub(r'\s*```$', '', raw)
 
-    # Extract JSON object if there's extra text around it
+    # Extracting JSON object if there's extra text around it
     match = re.search(r'\{.*\}', raw, re.DOTALL)
     if match:
         raw = match.group(0)
@@ -114,7 +114,7 @@ def status():
 def generate():
     content = ""
 
-    # Handle PDF upload
+    #  PDF upload
     if 'pdf_file' in request.files and request.files['pdf_file'].filename:
         file = request.files['pdf_file']
         if not allowed_file(file.filename):
@@ -130,7 +130,7 @@ def generate():
         if not content:
             return jsonify({'error': 'Could not extract text from PDF. Try pasting text instead.'}), 400
 
-    # Handle pasted text
+    # Handlimg pasted text
     elif request.form.get('text_content'):
         content = request.form.get('text_content').strip()
     else:
